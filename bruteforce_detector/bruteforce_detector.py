@@ -96,19 +96,22 @@ def find_suspicious_logins(list_of_accepted, list_of_failed, list_of_suspicious_
 
 def main():
     parser = argparse.ArgumentParser(description="Detect brute-force attacks from auth logs.")
-    parser.add_argument("--logfile", default="auth-sample.log", help="Path to the auth log file")
+    parser.add_argument("--logfile", default="sample/auth-sample.log", help="Path to the auth log file")
     parser.add_argument("--failed-threshold", type=int, default=5, help="Threshold for failed login attempts to consider an IP suspicious")
     parser.add_argument("-v", "--verbose", action="store_true", help="show results with details")
     args = parser.parse_args()
 
     try:
-        with open(args.logfile) as f:
+        with open(args.logfile, encoding="utf-8", errors="replace") as f:
             Result = analyze(f, args.failed_threshold)
 
     except FileNotFoundError:
         # print(f"Error: Log file '{args.logfile}' not found.")
         # sys.exit(1)
         parser.error(f"Log file '{args.logfile}' not found.")
+
+    except PermissionError:
+        parser.error(f"Log file '{args.logfile}' cannot be accessed.")
 
     if args.verbose:
         print("\nlist of failed logins with details:")
