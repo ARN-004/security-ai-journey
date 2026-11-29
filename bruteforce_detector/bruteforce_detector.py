@@ -8,7 +8,7 @@ TIMESTAMP_RE = re.compile(r"(?:\w{3}( \d{2}|  \d{1}) \d{2}:\d{2}:\d{2}|\d{4}-\d{
 
 LoginAttempt = namedtuple('LoginAttempt', ['user', 'ip', 'port', 'line_number', 'timestamp'])
 AnalysisResult = namedtuple('AnalysisResult',['list_of_accepted', 'list_of_failed', 'user_count', 'ip_count', 'list_of_suspicious_ips'])
-FindSuspiciousResult = namedtuple('FindSuspiciousResult',['user', 'ip_addr', 'timestamp', 'last_failed_timestamp', 'first_failed_timestamp', 'counter'])
+FindSuspiciousResult = namedtuple('FindSuspiciousResult',['user', 'ip_addr', 'timestamp', 'first_failed_timestamp', 'last_failed_timestamp', 'failed_count'])
 
 def parse_failed(line):
     """Return (user, ip, port) for a failed-login line, otherwise None."""
@@ -87,9 +87,8 @@ def find_suspicious_logins(list_of_accepted, list_of_failed, list_of_suspicious_
             for event_accepted in accepted_by_ip[ip]:
                 recent_failures = [(line_number_failed, timestamp_failed) for line_number_failed, timestamp_failed in failed_by_ip[ip] if line_number_prev < line_number_failed < event_accepted.line_number]
                 if recent_failures:
-                    event = FindSuspiciousResult(event_accepted.user, event_accepted.ip, event_accepted.timestamp, recent_failures[-1][1], recent_failures[0][1], len(recent_failures))
+                    event = FindSuspiciousResult(event_accepted.user, event_accepted.ip, event_accepted.timestamp, recent_failures[0][1], recent_failures[-1][1], len(recent_failures))
                     list_of_suspicious_logins.append(event)
-                    # list_of_suspicious_logins.append((event_accepted.user, event_accepted.ip, event_accepted.timestamp, recent_failures[-1][1], recent_failures[0][1], len(recent_failures)))
                 line_number_prev = event_accepted.line_number
 
     return list_of_suspicious_logins
@@ -103,7 +102,7 @@ def main():
 
     try:
         with open(args.logfile, encoding="utf-8", errors="replace") as f:
-            Result = analyze(f, args.failed_threshold)
+            result = analyze(f, args.failed_threshold)
 
     except FileNotFoundError:
         # print(f"Error: Log file '{args.logfile}' not found.")
@@ -115,13 +114,13 @@ def main():
 
     if args.verbose:
         print("\nlist of failed logins with details:")
-        for data in Result.list_of_failed:
+        for data in result.list_of_failed:
             print(data)
 
-    print(f"Top 3 attacking IPs: {Result.ip_count.most_common(3)} \nand Top 5 targeted usernames: {Result.user_count.most_common(5)}")
-    print(f"\nthese IP addresses are suspicious: {Result.list_of_suspicious_ips}")
+    print(f"Top 3 attacking IPs: {result.ip_count.most_common(3)} \nand Top 5 targeted usernames: {result.user_count.most_common(5)}")
+    print(f"\nthese IP addresses are suspicious: {result.list_of_suspicious_ips}")
 
-    suspicious_logins = find_suspicious_logins(Result.list_of_accepted, Result.list_of_failed, Result.list_of_suspicious_ips)
+    suspicious_logins = find_suspicious_logins(result.list_of_accepted, result.list_of_failed, result.list_of_suspicious_ips)
     dict_suspicious_logins = defaultdict(list)
     for event in suspicious_logins:
         dict_suspicious_logins[event.ip_addr].append((event.user, event.timestamp))
@@ -130,7 +129,7 @@ def main():
         if args.verbose:
             print("\nSuspicious successful logins after failed attempts with details:")
             for event in suspicious_logins:
-                print(f"Accepted login for {event.user} from {event.ip_addr} at {event.timestamp} after {event.counter} failed login(s) sequentially between {event.first_failed_timestamp} and {event.last_failed_timestamp}")
+                print(f"Accepted login for {event.user} from {event.ip_addr} at {event.timestamp} after {event.failed_count} failed login(s) sequentially between {event.first_failed_timestamp} and {event.last_failed_timestamp}")
         else :
             print("\nSuspicious IPs with successful logins after failed attempts:")
             for ip_addr, value in dict_suspicious_logins.items():
