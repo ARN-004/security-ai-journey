@@ -13,7 +13,8 @@ def test_parse_failed_invalid_line():
     line = "Accepted publickey for developer from 172.16.0.44 port 51400"
     assert parse_failed(line) is None
 
-assert parse_failed("hello") is None, "parse_failed should return None for lines that don't match the regex"
+    line2 = "hello"
+    assert parse_failed(line2) is None
 
 # --- تست‌های parse_accepted ---
 def test_parse_accepted_valid_line():
@@ -41,12 +42,12 @@ def test_parse_timestamp_syslog_format():
 
 # --- تست‌های analyze & find_suspicious_logins ---
 def test_analyze_accept_login_middle():
-    ''''''
+    '''analyze should return currect suspicious IPs and find_suspicious_logins should detect and alert login by entering the middle of the failures'''
     line1 = "Nov  5 10:11:04 server sshd[12001]: Failed password for invalid user admin from 192.168.1.50 port 51234 ssh2"
     line2 = "Nov  5 10:14:50 server sshd[12085]: Failed password for ubuntu from 192.168.1.50 port 52100 ssh2"
     line3 = "Nov  5 10:15:02 server sshd[12091]: Failed password for ubuntu from 192.168.1.50 port 52104 ssh2"
     line4 = "Nov  5 10:31:05 server sshd[12325]: Accepted password for ubuntu from 192.168.1.50 port 55012 ssh2"
-    line5 = "Nov  5 10:28:45 server sshd[12301]: Failed password for debian from 192.168.1.50 port 54990 ssh2"
+    line5 = "Nov  5 10:35:45 server sshd[12301]: Failed password for debian from 192.168.1.50 port 54990 ssh2"
     list_of_lines = [line1, line2, line3, line4, line5]
     threshold = 3
     # assert "192.168.1.50" in analyze(list_of_lines, threashold).list_of_suspicious_ips
@@ -58,16 +59,16 @@ def test_analyze_accept_login_middle():
     event = find_result[0]
     assert "192.168.1.50" == event.ip_addr
     assert "ubuntu" == event.user
-    assert 3 == event.counter
+    assert 3 == event.failed_count
     assert event.first_failed_timestamp == "Nov  5 10:11:04"
     assert event.last_failed_timestamp == "Nov  5 10:15:02"
 
 def test_analyze_accept_login_before():
-    ''''''
-    line1 = "Nov  5 10:31:05 server sshd[12325]: Accepted password for ubuntu from 192.168.1.50 port 55012 ssh2"
+    '''analyze should return currect suspicious IPs and find_suspicious_logins shouldn't alert login by entering the before of the failures'''
+    line1 = "Nov  5 10:01:05 server sshd[12325]: Accepted password for ubuntu from 192.168.1.50 port 55012 ssh2"
     line2 = "Nov  5 10:14:50 server sshd[12085]: Failed password for ubuntu from 192.168.1.50 port 52100 ssh2"
     line3 = "Nov  5 10:15:02 server sshd[12091]: Failed password for ubuntu from 192.168.1.50 port 52104 ssh2"
-    line4 = "Nov  5 10:11:04 server sshd[12001]: Failed password for invalid user admin from 192.168.1.50 port 51234 ssh2"
+    line4 = "Nov  5 10:20:04 server sshd[12001]: Failed password for invalid user admin from 192.168.1.50 port 51234 ssh2"
     line5 = "Nov  5 10:28:45 server sshd[12301]: Failed password for debian from 192.168.1.50 port 54990 ssh2"
     list_of_lines = [line1, line2, line3, line4, line5]
     threshold = 3
@@ -79,13 +80,48 @@ def test_analyze_accept_login_before():
     assert len(find_result) == 0
     
 def test_analyze_smalller_than_threshold():
-    ''''''
+    '''analyze should return currect suspicious IPs and find_suspicious_logins shouldn't alert accepted login by threshold < 5'''
     line4 = "Nov  5 10:11:04 server sshd[12001]: Failed password for invalid user admin from 192.168.1.50 port 51234 ssh2"
     line2 = "Nov  5 10:14:50 server sshd[12085]: Failed password for ubuntu from 192.168.1.50 port 52100 ssh2"
     line3 = "Nov  5 10:15:02 server sshd[12091]: Failed password for ubuntu from 192.168.1.50 port 52104 ssh2"
     line1 = "Nov  5 10:31:05 server sshd[12325]: Accepted password for ubuntu from 192.168.1.50 port 55012 ssh2"
-    line5 = "Nov  5 10:28:45 server sshd[12301]: Failed password for debian from 192.168.1.50 port 54990 ssh2"
+    line5 = "Nov  5 10:32:45 server sshd[12301]: Failed password for debian from 192.168.1.50 port 54990 ssh2"
     list_of_lines = [line1, line2, line3, line4, line5]
-    threashold = 5
-    assert "192.168.1.50" not in analyze(list_of_lines, threashold).list_of_suspicious_ips
+    threshold = 5
+    assert "192.168.1.50" not in analyze(list_of_lines, threshold).list_of_suspicious_ips
 
+def test_the_logic_line_number_prev_in_find_suspicious_logins():
+    '''find_suspicious_logins should return two alerts for an IP with two successful logins with a failure recorded between them.'''
+    line1 = "Nov  5 10:11:04 server sshd[12001]: Failed password for invalid user admin from 192.168.1.50 port 51234 ssh2"
+    line2 = "Nov  5 10:14:50 server sshd[12085]: Failed password for ubuntu from 192.168.1.50 port 52100 ssh2"
+    line3 = "Nov  5 10:15:02 server sshd[12091]: Failed password for ubuntu from 192.168.1.50 port 52104 ssh2"
+    line4 = "Nov  5 10:31:05 server sshd[12325]: Accepted password for ubuntu from 192.168.1.50 port 55012 ssh2"
+    line5 = "Nov  5 10:32:45 server sshd[12301]: Failed password for debian from 192.168.1.50 port 54990 ssh2"
+    line6 = "Nov  5 10:35:04 server sshd[12001]: Failed password for invalid user admin from 192.168.1.50 port 51234 ssh2"
+    line7 = "Nov  5 10:40:50 server sshd[12085]: Failed password for ubuntu from 192.168.1.50 port 52100 ssh2"
+    line8 = "Nov  5 10:41:02 server sshd[12091]: Failed password for ubuntu from 192.168.1.50 port 52104 ssh2"
+    line9 = "Nov  5 10:41:05 server sshd[12325]: Accepted password for ubuntu from 192.168.1.50 port 55012 ssh2"
+    line10 = "Nov  5 10:45:45 server sshd[12301]: Failed password for debian from 192.168.1.50 port 54990 ssh2"
+    list_of_lines = [line1, line2, line3, line4, line5, line6, line7, line8, line9, line10]
+    threshold = 3
+    result = analyze(list_of_lines, threshold)
+    find_result = find_suspicious_logins(result.list_of_accepted, result.list_of_failed, result.list_of_suspicious_ips)
+    assert len(find_result) == 2
+
+    threshold = 4
+    result = analyze(list_of_lines, threshold)
+    find_result = find_suspicious_logins(result.list_of_accepted, result.list_of_failed, result.list_of_suspicious_ips)
+    assert len(find_result) == 2
+
+def test_ip_count_and_user_count_in_analyze():
+    '''analyze should calculate ip_count anf user_count correctly.'''
+    line1 = "Nov  5 10:11:04 server sshd[12001]: Failed password for invalid user admin from 192.168.1.50 port 51234 ssh2"
+    line2 = "Nov  5 10:14:50 server sshd[12085]: Failed password for ubuntu from 192.168.1.50 port 52100 ssh2"
+    line3 = "Nov  5 10:15:02 server sshd[12091]: Failed password for ubuntu from 192.168.1.50 port 52104 ssh2"
+    line4 = "Nov  5 10:31:05 server sshd[12325]: Accepted password for ubuntu from 192.168.1.50 port 55012 ssh2"
+    line5 = "Nov  5 10:35:45 server sshd[12301]: Failed password for debian from 192.168.1.50 port 54990 ssh2"
+    list_of_lines = [line1, line2, line3, line4, line5]
+    threshold = 3
+    result = analyze(list_of_lines, threshold)
+    assert result.ip_count == {'192.168.1.50': 4}
+    assert result.user_count == {'ubuntu': 2, 'admin': 1, 'debian': 1}
