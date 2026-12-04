@@ -2,9 +2,9 @@ import re
 from collections import Counter, defaultdict, namedtuple
 import argparse
 
-# (?:...)? => That means there are zero or one vacancies.
-# (\S+) => That means a group of string with one or more letters
-# (\d+) => That means a group of decimal numbers with one or more numbers
+# (?:...)? => That means there are optional group: appears zero or one time (non-capturing)
+# (\S+) => That means one or more non-whitespace characters, captured
+# (\d+) => That means one or more digits, captured
 FAILED_RE = re.compile(r"Failed password for (?:invalid user )?(\S+) from (\S+) port (\d+)")
 ACCEPTED_RE = re.compile(r"Accepted (?:password|publickey) for (\S+) from (\S+) port (\d+)")
 TIMESTAMP_RE = re.compile(r"(?:\w{3}( \d{2}|  \d{1}) \d{2}:\d{2}:\d{2}|\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})")
@@ -118,7 +118,7 @@ def main():
         parser.error(f"Log file '{args.logfile}' cannot be accessed.")
 
     if args.verbose:
-        print("\nlist of failed logins with details:")
+        print("list of failed logins with details:")
         for data in result.list_of_failed:
             print(data)
 
@@ -130,16 +130,15 @@ def main():
 
     if suspicious_logins:
         if args.verbose:
-
+            print("\nSuspicious successful logins after failed attempts with details:")
+            for event in suspicious_logins:
+                print(f"Accepted login for {event.user} from {event.ip_addr} at {event.timestamp} after {event.failed_count} failed login(s) between {event.first_failed_timestamp} and {event.last_failed_timestamp} since the previous successful login")
+        
+        else :
             dict_suspicious_logins = defaultdict(list)
             for event in suspicious_logins:
                 dict_suspicious_logins[event.ip_addr].append((event.user, event.timestamp))
             
-            print("\nSuspicious successful logins after failed attempts with details:")
-            for event in suspicious_logins:
-                print(f"Accepted login for {event.user} from {event.ip_addr} at {event.timestamp} after {event.failed_count} failed login(s) sequentially between {event.first_failed_timestamp} and {event.last_failed_timestamp}")
-        
-        else :
             print("\nSuspicious IPs with successful logins after failed attempts:")
             for ip_addr, value in dict_suspicious_logins.items():
                 print(f"  {ip_addr}: {value}")
