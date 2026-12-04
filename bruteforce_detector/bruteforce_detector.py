@@ -1,6 +1,6 @@
-import re
+import re, argparse, pathlib
 from collections import Counter, defaultdict, namedtuple
-import argparse
+
 
 # (?:...)? => That means there are optional group: appears zero or one time (non-capturing)
 # (\S+) => That means one or more non-whitespace characters, captured
@@ -12,6 +12,8 @@ TIMESTAMP_RE = re.compile(r"(?:\w{3}( \d{2}|  \d{1}) \d{2}:\d{2}:\d{2}|\d{4}-\d{
 LoginAttempt = namedtuple('LoginAttempt', ['user', 'ip', 'port', 'line_number', 'timestamp'])
 AnalysisResult = namedtuple('AnalysisResult',['list_of_accepted', 'list_of_failed', 'user_count', 'ip_count', 'list_of_suspicious_ips'])
 FindSuspiciousResult = namedtuple('FindSuspiciousResult',['user', 'ip_addr', 'timestamp', 'first_failed_timestamp', 'last_failed_timestamp', 'failed_count'])
+
+DEFAULT_LOG_PATH = pathlib.Path(__file__).parent.parent / "sample" / "auth-sample.log"
 
 def parse_failed(line):
     """Return (user, ip, port) for a failed-login line, otherwise None."""
@@ -100,7 +102,7 @@ def find_suspicious_logins(list_of_accepted, list_of_failed, list_of_suspicious_
 
 def main():
     parser = argparse.ArgumentParser(description="Detect brute-force attacks from auth logs.")
-    parser.add_argument("--logfile", default="sample/auth-sample.log", help="Path to the auth log file")
+    parser.add_argument("--logfile", default= DEFAULT_LOG_PATH, help="Path to the auth log file")
     parser.add_argument("--failed-threshold", type=int, default=5, help="Threshold for failed login attempts to consider an IP suspicious")
     parser.add_argument("-v", "--verbose", action="store_true", help="show results with details")
     args = parser.parse_args()
