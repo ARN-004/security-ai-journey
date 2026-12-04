@@ -23,13 +23,8 @@ event = namedtuple("event", "x, y")
 point1 = event(3, 5)
 point2 = event(1, 1)
 point3 = event(-3, 2)
-def detect_point_with_bigger_x(p1, p2, p3):
-    if p1.x > p2.x and p1.x > p3.x:
-        return p1
-    elif p2.x > p1.x and p2.x > p3.x:
-        return p2
-    elif p3.x > p1.x and p3.x > p2.x:
-        return p3
+def detect_point_with_bigger_x(*points):
+    return max(points, key=lambda p: p.x)
 
 result = detect_point_with_bigger_x(point1, point2, point3)
 print (result, result._asdict())
@@ -45,3 +40,17 @@ for name in sample:
 for key, name in group.items():
     print(f"{key} : {name}")
 
+# tamrin 3
+import pathlib
+from bruteforce_detector.bruteforce_detector import analyze
+
+log_file_addr = pathlib.Path(__file__).parent.parent / "sample" / "auth-sample.log"
+with open(log_file_addr) as f:
+    result = analyze(f,5)
+
+failed_by_ip = {}
+for _,ip,_,line_number,timestamp in result.list_of_failed:
+
+    if ip not in failed_by_ip:
+        failed_by_ip[ip] = []
+    failed_by_ip[ip].append((line_number,timestamp))
