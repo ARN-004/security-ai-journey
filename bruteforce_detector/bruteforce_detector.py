@@ -1,4 +1,6 @@
-import re, argparse, pathlib
+import re
+import argparse
+import pathlib
 from collections import Counter, defaultdict, namedtuple
 
 
@@ -102,7 +104,7 @@ def find_suspicious_logins(list_of_accepted, list_of_failed, list_of_suspicious_
 
 def main():
     parser = argparse.ArgumentParser(description="Detect brute-force attacks from auth logs.")
-    parser.add_argument("--logfile", default= DEFAULT_LOG_PATH, help="Path to the auth log file")
+    parser.add_argument("--logfile", default= DEFAULT_LOG_PATH, help="By default, the sample log file auth-sample.log opens in the path security-ai-journey/sample/auth-sample.log.")
     parser.add_argument("--failed-threshold", type=int, default=5, help="Threshold for failed login attempts to consider an IP suspicious")
     parser.add_argument("-v", "--verbose", action="store_true", help="show results with details")
     args = parser.parse_args()

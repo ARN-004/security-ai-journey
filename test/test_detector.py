@@ -3,6 +3,16 @@ from bruteforce_detector.bruteforce_detector import parse_failed, parse_accepted
 import pytest
 import sys
 
+@pytest.fixture
+def sample_log_file(tmp_path):
+    log = tmp_path / "a.log"
+    log.write_text("\n".join(["Nov  5 10:11:04 server sshd[12001]: Failed password for invalid user admin from 192.168.1.50 port 51234 ssh2",
+                    "Nov  5 10:14:50 server sshd[12085]: Failed password for ubuntu from 192.168.1.50 port 52100 ssh2",
+                    "Nov  5 10:15:02 server sshd[12091]: Failed password for ubuntu from 192.168.1.50 port 52104 ssh2",
+                    "Nov  5 10:31:05 server sshd[12325]: Accepted password for ubuntu from 192.168.1.50 port 55012 ssh2",
+                    "Nov  5 10:35:45 server sshd[12301]: Failed password for debian from 192.168.1.50 port 54990 ssh2"]))
+    return log
+
 # --- تست‌های parse_failed ---
 def test_parse_failed_valid_line():
     '''parse_failed should return the correct groups for matching lines'''
@@ -42,19 +52,12 @@ def test_parse_timestamp_syslog_format():
     assert parse_timestamp(line2) == "Nov 15 11:25:01"
 
 # --- تست‌های analyze & find_suspicious_logins ---
-def test_analyze_accept_login_middle():
+def test_analyze_accept_login_middle(sample_log_file):
     '''A login after several failed attempts from the same IP is reported once, with the correct failure count and time range.'''
-    line1 = "Nov  5 10:11:04 server sshd[12001]: Failed password for invalid user admin from 192.168.1.50 port 51234 ssh2"
-    line2 = "Nov  5 10:14:50 server sshd[12085]: Failed password for ubuntu from 192.168.1.50 port 52100 ssh2"
-    line3 = "Nov  5 10:15:02 server sshd[12091]: Failed password for ubuntu from 192.168.1.50 port 52104 ssh2"
-    line4 = "Nov  5 10:31:05 server sshd[12325]: Accepted password for ubuntu from 192.168.1.50 port 55012 ssh2"
-    line5 = "Nov  5 10:35:45 server sshd[12301]: Failed password for debian from 192.168.1.50 port 54990 ssh2"
-    list_of_lines = [line1, line2, line3, line4, line5]
     threshold = 3
-    # assert "192.168.1.50" in analyze(list_of_lines, threashold).list_of_suspicious_ips
-    result = analyze(list_of_lines, threshold)
+    with open(sample_log_file) as f:
+        result = analyze(f, threshold)
     assert "192.168.1.50" in result.list_of_suspicious_ips
-    # assert "192.168.1.50" not in find_suspicious_logins(result.list_of_accepted, result.list_of_failed, result.list_of_suspicious_ips)
     find_result = find_suspicious_logins(result.list_of_accepted, result.list_of_failed, result.list_of_suspicious_ips)
     assert len(find_result) == 1
     event = find_result[0]
@@ -80,16 +83,11 @@ def test_analyze_accept_login_before():
     find_result = find_suspicious_logins(result.list_of_accepted, result.list_of_failed, result.list_of_suspicious_ips)
     assert len(find_result) == 0
     
-def test_analyze_smaller_than_threshold():
+def test_analyze_smaller_than_threshold(sample_log_file):
     '''An IP with fewer failed attempts than the threshold is not marked as suspicious.'''
-    line4 = "Nov  5 10:11:04 server sshd[12001]: Failed password for invalid user admin from 192.168.1.50 port 51234 ssh2"
-    line2 = "Nov  5 10:14:50 server sshd[12085]: Failed password for ubuntu from 192.168.1.50 port 52100 ssh2"
-    line3 = "Nov  5 10:15:02 server sshd[12091]: Failed password for ubuntu from 192.168.1.50 port 52104 ssh2"
-    line1 = "Nov  5 10:31:05 server sshd[12325]: Accepted password for ubuntu from 192.168.1.50 port 55012 ssh2"
-    line5 = "Nov  5 10:32:45 server sshd[12301]: Failed password for debian from 192.168.1.50 port 54990 ssh2"
-    list_of_lines = [line1, line2, line3, line4, line5]
     threshold = 5
-    assert "192.168.1.50" not in analyze(list_of_lines, threshold).list_of_suspicious_ips
+    with open(sample_log_file) as f:
+        assert "192.168.1.50" not in analyze(f, threshold).list_of_suspicious_ips
 
 def test_the_logic_line_number_prev_in_find_suspicious_logins():
     '''Two logins from one IP, each preceded by failures since the previous login, produce two separate alerts.'''
@@ -116,16 +114,12 @@ def test_the_logic_line_number_prev_in_find_suspicious_logins():
     assert len(find_result) == 2
     assert [e.failed_count for e in find_result] == [3, 4]
 
-def test_ip_count_and_user_count_in_analyze():
+def test_ip_count_and_user_count_in_analyze(sample_log_file):
     '''	analyze counts failed attempts per IP and per username correctly.'''
-    line1 = "Nov  5 10:11:04 server sshd[12001]: Failed password for invalid user admin from 192.168.1.50 port 51234 ssh2"
-    line2 = "Nov  5 10:14:50 server sshd[12085]: Failed password for ubuntu from 192.168.1.50 port 52100 ssh2"
-    line3 = "Nov  5 10:15:02 server sshd[12091]: Failed password for ubuntu from 192.168.1.50 port 52104 ssh2"
-    line4 = "Nov  5 10:31:05 server sshd[12325]: Accepted password for ubuntu from 192.168.1.50 port 55012 ssh2"
-    line5 = "Nov  5 10:35:45 server sshd[12301]: Failed password for debian from 192.168.1.50 port 54990 ssh2"
-    list_of_lines = [line1, line2, line3, line4, line5]
     threshold = 3
-    result = analyze(list_of_lines, threshold)
+    with open(sample_log_file) as f:
+        result = analyze(f, threshold)
+
     assert result.ip_count == {'192.168.1.50': 4}
     assert result.user_count == {'ubuntu': 2, 'admin': 1, 'debian': 1}
 
@@ -133,33 +127,20 @@ def test_ip_count_and_user_count_in_analyze():
 # tmp_path: پوشه‌ی موقت برای فایل آزمایشی
 # monkeypatch: آرگومان‌های خط فرمان را جعل می‌کند
 # capsys: خروجی print را می‌گیرد
-def test_main_default_output(monkeypatch, capsys, tmp_path):
-    log = tmp_path / "a.log"
-    log.write_text("Nov  5 10:11:04 server sshd[12001]: Failed password for invalid user admin from 192.168.1.50 port 51234 ssh2\n\
-                    Nov  5 10:14:50 server sshd[12085]: Failed password for ubuntu from 192.168.1.50 port 52100 ssh2\n\
-                    Nov  5 10:15:02 server sshd[12091]: Failed password for ubuntu from 192.168.1.50 port 52104 ssh2\n\
-                    Nov  5 10:31:05 server sshd[12325]: Accepted password for ubuntu from 192.168.1.50 port 55012 ssh2\n\
-                    Nov  5 10:35:45 server sshd[12301]: Failed password for debian from 192.168.1.50 port 54990 ssh2")
-    monkeypatch.setattr(sys, "argv", ["prog", "--logfile", str(log), "--failed-threshold", "4"])
+def test_main_default_output(monkeypatch, capsys, sample_log_file):
+    monkeypatch.setattr(sys, "argv", ["prog", "--logfile", str(sample_log_file), "--failed-threshold", "4"])
     main()
     out = capsys.readouterr().out
-    lines = out.splitlines()
 
-    assert "192.168.1.50" in lines[0]
-    assert "'ubuntu', 2" in lines[1] and "'admin', 1" in lines[1] and "'debian', 1" in lines[1]
-    assert "192.168.1.50" in lines[3]
-    assert "'ubuntu', 'Nov  5 10:31:05'" in lines[6]
+    assert "'192.168.1.50', 4" in out
+    assert "'ubuntu', 2" in out and "'admin', 1" in out and "'debian', 1" in out
+    assert "these IP addresses are suspicious: ['192.168.1.50']" in out
+    assert "'ubuntu', 'Nov  5 10:31:05'" in out
     assert "details" not in out
     assert "No suspicious successful logins found." not in out
 
-def test_main_verbose_output(monkeypatch, capsys, tmp_path):
-    log = tmp_path / "a.log"
-    log.write_text("Nov  5 10:11:04 server sshd[12001]: Failed password for invalid user admin from 192.168.1.50 port 51234 ssh2\n\
-                    Nov  5 10:14:50 server sshd[12085]: Failed password for ubuntu from 192.168.1.50 port 52100 ssh2\n\
-                    Nov  5 10:15:02 server sshd[12091]: Failed password for ubuntu from 192.168.1.50 port 52104 ssh2\n\
-                    Nov  5 10:31:05 server sshd[12325]: Accepted password for ubuntu from 192.168.1.50 port 55012 ssh2\n\
-                    Nov  5 10:35:45 server sshd[12301]: Failed password for debian from 192.168.1.50 port 54990 ssh2")
-    monkeypatch.setattr(sys, "argv", ["prog", "--logfile", str(log), "--failed-threshold", "4", "--verbose"])
+def test_main_verbose_output(monkeypatch, capsys, sample_log_file):
+    monkeypatch.setattr(sys, "argv", ["prog", "--logfile", str(sample_log_file), "--failed-threshold", "4", "--verbose"])
     main()
     out = capsys.readouterr().out
     lines = out.splitlines()
@@ -171,25 +152,25 @@ def test_main_verbose_output(monkeypatch, capsys, tmp_path):
         assert "Nov  5 10:31:05" not in lines[i]
 
     # check the top attacking ips
-    assert "192.168.1.50" in lines[5]
+    assert "'192.168.1.50', 4" in out
 
     # check the top targeted username
-    assert "'ubuntu', 2" in lines[6] and "'admin', 1" in lines[6] and "'debian', 1" in lines[6]
+    assert "'ubuntu', 2" in out and "'admin', 1" in out and "'debian', 1" in out
 
     # check suspicious ips
-    assert "192.168.1.50" in lines[8]
+    assert "these IP addresses are suspicious: ['192.168.1.50']" in out
 
     # check suspicious ips with accepted login
-    assert "Nov  5 10:11:04 and Nov  5 10:15:02" in lines[11]
+    assert "Nov  5 10:11:04 and Nov  5 10:15:02" in out
 
     assert "No suspicious successful logins found." not in out
 
 def test_main_without_suspicious_successful_login(monkeypatch, capsys, tmp_path):
     log = tmp_path / "a.log"
-    log.write_text("Nov  5 10:11:04 server sshd[12001]: Failed password for invalid user admin from 192.168.1.50 port 51234 ssh2\n\
-                    Nov  5 10:14:50 server sshd[12085]: Failed password for ubuntu from 192.168.1.50 port 52100 ssh2\n\
-                    Nov  5 10:15:02 server sshd[12091]: Failed password for ubuntu from 192.168.1.50 port 52104 ssh2\n\
-                    Nov  5 10:35:45 server sshd[12301]: Failed password for debian from 192.168.1.50 port 54990 ssh2")
+    log.write_text("\n".join(["Nov  5 10:11:04 server sshd[12001]: Failed password for invalid user admin from 192.168.1.50 port 51234 ssh2",
+                    "Nov  5 10:14:50 server sshd[12085]: Failed password for ubuntu from 192.168.1.50 port 52100 ssh2",
+                    "Nov  5 10:15:02 server sshd[12091]: Failed password for ubuntu from 192.168.1.50 port 52104 ssh2",
+                    "Nov  5 10:35:45 server sshd[12301]: Failed password for debian from 192.168.1.50 port 54990 ssh2"]))
     monkeypatch.setattr(sys, "argv", ["prog", "--logfile", str(log), "--failed-threshold", "4"])
     main()
     out = capsys.readouterr().out
