@@ -15,7 +15,7 @@ LoginAttempt = namedtuple('LoginAttempt', ['user', 'ip', 'port', 'line_number', 
 AnalysisResult = namedtuple('AnalysisResult',['list_of_accepted', 'list_of_failed', 'user_count', 'ip_count', 'list_of_suspicious_ips'])
 FindSuspiciousResult = namedtuple('FindSuspiciousResult',['user', 'ip_addr', 'timestamp', 'first_failed_timestamp', 'last_failed_timestamp', 'failed_count'])
 
-DEFAULT_LOG_PATH = pathlib.Path(__file__).parent.parent / "sample" / "auth-sample.log"
+DEFAULT_LOG_PATH = pathlib.Path(__file__).parent / "sample" / "auth-sample.log"
 
 def parse_failed(line):
     """Return (user, ip, port) for a failed-login line, otherwise None."""
