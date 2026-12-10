@@ -5,7 +5,7 @@ import re
 # PORT_RE = re.compile(r"(\d+)-(\d+) |(\d+)")
 
 def parse_port(p):
-    ''''''
+    '''Detect range of ports and convert str to int'''
     # match = PORT_RE.search(p)
     # if match:
     #     return match.groups()
@@ -17,7 +17,7 @@ def parse_port(p):
         return range(int(p), int(p)+1)
 
 def scan_ports(h, p, t):
-    ''''''
+    '''Scan each port and add return a list of open ports'''
     list_of_open_port = []
     for port in p:
         with socket.socket() as sock :
