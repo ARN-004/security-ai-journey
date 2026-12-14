@@ -55,19 +55,26 @@ def scan_ports(host, ports, timeout):
             try:
                 sock.settimeout(timeout)
                 result_port = sock.connect_ex((host, port))
+
             except socket.gaierror:
                 print("The hostname is not valid")
                 sys.exit(1)
+
             except (socket.timeout, TimeoutError):
                 dict_of_type_of_port["filtered"].append(port)
+
             else:
                 if result_port == 0:
-                    dict_of_type_of_port["open"].append(port)
-
+                    try:
+                        name_port = socket.getservbyport(port, "tcp")
+                    except OSError:
+                        name_port = "unknown"
+                    dict_of_type_of_port["open"].append((port, name_port))
                 elif result_port == 111:
                     dict_of_type_of_port["closed"].append(port)
     
     return dict_of_type_of_port
+
 
 def main():
     parser = argparse.ArgumentParser(description="Scan ports on a host only network to detect ports that open.")
