@@ -36,10 +36,10 @@ def parse_ports(p):
 
         else:
             result = port_validation(port)
-            if result== 0:
+            if result == 0:
                 raise argparse.ArgumentTypeError("The port value is not in valid range(1-65535)")
             
-            elif result== 1:
+            elif result == 1:
                 raise argparse.ArgumentTypeError("Please enter the port argument value as a number.")
             
             else:
